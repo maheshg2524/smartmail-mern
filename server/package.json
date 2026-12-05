@@ -1,0 +1,23 @@
+{
+  "name": "smartmail-server",
+  "version": "1.0.0",
+  "description": "SmartMail Express.js backend with Gmail API OAuth 2.0, Multinomial Naive Bayes, and MongoDB",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "test:nb": "node src/ml/testNaiveBayes.js"
+  },
+  "dependencies": {
+    "cookie-session": "^2.1.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "googleapis": "^144.0.0",
+    "html-to-text": "^9.0.5",
+    "mongoose": "^8.9.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  }
+}

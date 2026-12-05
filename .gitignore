@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Environment & OAuth Secrets (NEVER commit these)
+.env
+server/.env
+client/.env
+credentials.json
+token.json
+
+# Build outputs
+client/dist/
+server/dist/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
