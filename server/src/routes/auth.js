@@ -1,17 +1,17 @@
-const express = require('express');
-const { google } = require('googleapis');
-const { createOAuthClient, GMAIL_SCOPES } = require('../config/oauth');
+const express = require("express");
+const { google } = require("googleapis");
+const { createOAuthClient, GMAIL_SCOPES } = require("../config/oauth");
 
 const router = express.Router();
 
 // Step 1: Redirect user to Google OAuth 2.0 consent screen
-router.get('/google', (req, res) => {
+router.get("/google", (req, res) => {
   try {
     const oauth2Client = createOAuthClient();
     const url = oauth2Client.generateAuthUrl({
-      access_type: 'offline',
-      prompt: 'consent',
-      scope: GMAIL_SCOPES
+      access_type: "offline",
+      prompt: "consent",
+      scope: GMAIL_SCOPES,
     });
     res.redirect(url);
   } catch (err) {
@@ -20,9 +20,9 @@ router.get('/google', (req, res) => {
 });
 
 // Step 2: Handle OAuth 2.0 callback & store tokens in session
-router.get('/google/callback', async (req, res) => {
+router.get("/google/callback", async (req, res) => {
   const { code } = req.query;
-  const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
+  const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
 
   if (!code) {
     return res.redirect(`${clientUrl}/?auth=failed`);
@@ -33,33 +33,37 @@ router.get('/google/callback', async (req, res) => {
     const { tokens } = await oauth2Client.getToken(code);
     oauth2Client.setCredentials(tokens);
 
-    const oauth2 = google.oauth2({ version: 'v2', auth: oauth2Client });
+    const oauth2 = google.oauth2({ version: "v2", auth: oauth2Client });
     const { data: profile } = await oauth2.userinfo.get();
 
     req.session.tokens = tokens;
     req.session.user = {
       email: profile.email,
       name: profile.name,
-      picture: profile.picture
+      picture: profile.picture,
     };
 
     res.redirect(`${clientUrl}/?auth=success`);
   } catch (err) {
-    console.error('OAuth callback error:', err.message);
+    console.error("OAuth callback error:", err.message);
     res.redirect(`${clientUrl}/?auth=failed`);
   }
 });
 
 // Check authenticated session
-router.get('/me', (req, res) => {
+router.get("/me", (req, res) => {
   if (!req.session || !req.session.user) {
-    return res.json({ authenticated: false, user: null });
+    return res.json({ authenticated: false, user: null, isAdmin: false });
   }
-  res.json({ authenticated: true, user: req.session.user });
+  const adminEmail = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+  const isAdmin = Boolean(
+    adminEmail && req.session.user.email.toLowerCase() === adminEmail,
+  );
+  res.json({ authenticated: true, user: req.session.user, isAdmin });
 });
 
 // Clear session
-router.post('/logout', (req, res) => {
+router.post("/logout", (req, res) => {
   req.session = null;
   res.json({ ok: true });
 });

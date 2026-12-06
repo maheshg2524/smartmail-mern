@@ -28,9 +28,22 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  getLiveInbox: ({ pageToken = "", maxResults = 25 } = {}) => {
+  getLiveInbox: ({ pageToken = "", maxResults = 60 } = {}) => {
     const params = new URLSearchParams({ maxResults: String(maxResults) });
     if (pageToken) params.set("pageToken", pageToken);
     return request(`/api/emails/live?${params.toString()}`);
   },
+  submitAccessRequest: (payload) =>
+    request("/api/access-requests", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getAccessRequests: () => request("/api/access-requests"),
+  updateAccessRequest: (id, status) =>
+    request(`/api/access-requests/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
+  deleteAccessRequest: (id) =>
+    request(`/api/access-requests/${id}`, { method: "DELETE" }),
 };

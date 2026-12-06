@@ -14,16 +14,31 @@ import {
 } from "lucide-react";
 import { api, getGoogleLoginUrl } from "./api";
 import LiveInboxPage from "./components/LiveInboxPage";
+import AdminRequestsPanel from "./components/AdminRequestsPanel";
 
 export default function App() {
   const [user, setUser] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [page, setPage] = useState("scanner");
 
-  const [theme, setTheme] = useState(
-    () => localStorage.getItem("smartmail_theme") || "light",
-  );
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem("smartmail_theme") || "light";
+    } catch {
+      return "light";
+    }
+  });
 
+  // Request Access form state (for unauthenticated visitors)
+  const [reqName, setReqName] = useState("");
+  const [reqEmail, setReqEmail] = useState("");
+  const [reqNote, setReqNote] = useState("");
+  const [reqMessage, setReqMessage] = useState("");
+  const [reqSubmitting, setReqSubmitting] = useState(false);
+
+  // Scanner & filter controls
   const [keywords, setKeywords] = useState([
     "lottery",
     "winner",
@@ -55,7 +70,11 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("smartmail_theme", theme);
+    try {
+      localStorage.setItem("smartmail_theme", theme);
+    } catch {
+      // Ignore if browser blocks storage
+    }
   }, [theme]);
 
   const toggleTheme = () =>
@@ -67,6 +86,13 @@ export default function App() {
         const res = await api.getMe();
         if (res.authenticated) {
           setUser(res.user);
+          setIsAdmin(Boolean(res.isAdmin));
+          if (res.isAdmin) {
+            api
+              .getAccessRequests()
+              .then((r) => setPendingCount(r.pendingCount || 0))
+              .catch(() => {});
+          }
           const settings = await api.getKeywords();
           setKeywords(settings.customKeywords || []);
           setWhitelist(settings.whitelist || []);
@@ -82,6 +108,28 @@ export default function App() {
     }
     init();
   }, []);
+
+  async function handleAccessRequest(e) {
+    e.preventDefault();
+    setReqSubmitting(true);
+    setReqMessage("");
+    setError("");
+    try {
+      const data = await api.submitAccessRequest({
+        name: reqName,
+        email: reqEmail,
+        note: reqNote,
+      });
+      setReqMessage(data.message);
+      setReqName("");
+      setReqEmail("");
+      setReqNote("");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setReqSubmitting(false);
+    }
+  }
 
   function addItem(e, value, list, setList, setValue) {
     e.preventDefault();
@@ -166,6 +214,8 @@ export default function App() {
   async function handleLogout() {
     await api.logout();
     setUser(null);
+    setIsAdmin(false);
+    setPendingCount(0);
     setEmails([]);
   }
 
@@ -234,6 +284,66 @@ export default function App() {
           <a className="btn btn-primary" href={getGoogleLoginUrl()}>
             <Mail size={16} /> Connect Gmail with Google
           </a>
+
+          <div
+            style={{
+              marginTop: 28,
+              paddingTop: 22,
+              borderTop: "1px solid var(--border)",
+              textAlign: "left",
+            }}
+          >
+            <h3 style={{ fontSize: 16, marginBottom: 6 }}>
+              New user? Request Access
+            </h3>
+            <p style={{ fontSize: 13, margin: "0 0 12px" }}>
+              Enter your Gmail so the admin can approve your account for
+              SmartMail.
+            </p>
+            <form
+              onSubmit={handleAccessRequest}
+              style={{ display: "flex", flexDirection: "column", gap: 10 }}
+            >
+              <input
+                className="input"
+                placeholder="Your full name"
+                value={reqName}
+                onChange={(e) => setReqName(e.target.value)}
+                required
+              />
+              <input
+                className="input"
+                type="email"
+                placeholder="yourname@gmail.com"
+                value={reqEmail}
+                onChange={(e) => setReqEmail(e.target.value)}
+                required
+              />
+              <input
+                className="input"
+                placeholder="Optional note (e.g. class / team)"
+                value={reqNote}
+                onChange={(e) => setReqNote(e.target.value)}
+              />
+              <button className="btn" type="submit" disabled={reqSubmitting}>
+                {reqSubmitting ? "Sending request..." : "Request Portal Access"}
+              </button>
+            </form>
+            {reqMessage && (
+              <div
+                style={{
+                  marginTop: 10,
+                  padding: "10px 12px",
+                  borderRadius: 8,
+                  background: "var(--ham-bg)",
+                  color: "var(--ham)",
+                  fontSize: 13.5,
+                }}
+              >
+                {reqMessage}
+              </div>
+            )}
+          </div>
         </section>
       ) : (
         <>
@@ -250,9 +360,19 @@ export default function App() {
             >
               Live Inbox (Real-Time)
             </button>
+            {isAdmin && (
+              <button
+                className={`tab ${page === "admin" ? "active" : ""}`}
+                onClick={() => setPage("admin")}
+              >
+                Admin Requests {pendingCount > 0 ? `(${pendingCount})` : ""}
+              </button>
+            )}
           </nav>
 
-          {page === "live" ? (
+          {page === "admin" && isAdmin ? (
+            <AdminRequestsPanel onPendingChange={setPendingCount} />
+          ) : page === "live" ? (
             <LiveInboxPage onQuickAddSender={quickAddSender} />
           ) : (
             <div className="layout">
